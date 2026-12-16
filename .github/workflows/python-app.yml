@@ -1,4 +1,4 @@
-name: Polarion Verification Tests
+name: Polarion Verification & Doc Sync
 
 on:
   push:
@@ -6,16 +6,48 @@ on:
   pull_request:
     branches: [ "main" ]
 
+permissions:
+  contents: write
+
 jobs:
-  verify:
+  verify-and-render:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+
       - name: Run Verification Script
         run: |
           python demo.py
           python verification.py
+
+      - name: Render Mermaid & README to SVG
+        if: github.ref == 'refs/heads/main'
+        run: |
+          npx -y @mermaid-js/mermaid-cli -i architecture.mmd -o architecture.svg -b transparent
+          python - << 'EOF'
+          import html
+          with open("readme.md", "r", encoding="utf-8") as f:
+              lines = f.read().splitlines() or ["Empty readme.md"]
+          height = max(60, len(lines) * 24 + 30)
+          tspans = "".join(f'<tspan x="20" dy="22">{html.escape(line) or " "}</tspan>' for line in lines)
+          svg = f'''<svg xmlns="http://w3.org" width="750" height="{height}">
+            <rect width="100%" height="100%" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+            <text y="10" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#24292f">{tspans}</text>
+          </svg>'''
+          with open("readme.svg", "w", encoding="utf-8") as out:
+              out.write(svg)
+          EOF
+
+      - name: Commit Rendered Docs
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add readme.svg architecture.svg
+          git diff --staged --quiet || git commit -m "Auto-render documentation SVGs [skip ci]"
+          git push
