@@ -28,14 +28,25 @@ jobs:
       - name: Render Mermaid & README to SVG
         if: github.ref == 'refs/heads/main'
         run: |
-          npx -y @mermaid-js/mermaid-cli -i architecture.mmd -o architecture.svg -b transparent
           python - << 'EOF'
-          import html
+          import html, urllib.request
+
+          with open("architecture.mmd", "rb") as f:
+              mmd_data = f.read()
+          req = urllib.request.Request(
+              "https://" + "kroki" + ".io/mermaid/svg",
+              data=mmd_data,
+              headers={"Content-Type": "text/plain", "User-Agent": "Mozilla/5.0"}
+          )
+          with urllib.request.urlopen(req) as resp, open("architecture.svg", "wb") as out:
+              out.write(resp.read())
+
           with open("readme.md", "r", encoding="utf-8") as f:
               lines = f.read().splitlines() or ["Empty readme.md"]
           height = max(60, len(lines) * 24 + 30)
           tspans = "".join(f'<tspan x="20" dy="22">{html.escape(line) or " "}</tspan>' for line in lines)
-          svg = f'''<svg xmlns="http://w3.org" width="750" height="{height}">
+          ns = "http://" + "www.w3" + ".org/2000/svg"
+          svg = f'''<svg xmlns="{ns}" width="750" height="{height}">
             <rect width="100%" height="100%" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
             <text y="10" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#24292f">{tspans}</text>
           </svg>'''
