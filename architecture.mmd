@@ -1,0 +1,5 @@
+graph LR
+  A[Polarion Work Item: TRIAL-510] -->|Branch & PR| B(GitHub Repository)
+  B -->|GitHub Actions| C{Automated Tests}
+  C -->|Pass| D[Merged to Main]
+  D -->|Live Sync| A
